@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zilzal Watch Morocco</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* VOICE calm, clear, trustworthy. IDEA a seismograph desk: live map + agents reporting.
+   PICTURE the live map. COLOUR deep ink, Majorelle blue, saffron/red only for alerts.
+   TYPE IBM Plex Sans Arabic (Latin + Arabic). LAYOUT map left, feed right, safety below. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f7fb,#0e1320);--card:light-dark(#fff,#161d2e);--ink:light-dark(#121826,#e9edf7);--mute:light-dark(#5a6478,#9aa6bf);--line:light-dark(#e2e6ef,#263049);--blue:#2f4dc6;--sun:#f2a900;--red:#d62f2f;--ok:#1e8e5a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Arabic",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0 0 .4em}
+button,select{font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 14px;cursor:pointer}
+button.main{background:var(--blue);color:#fff;border-color:var(--blue)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:16px max(3vw,14px)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{background:#0e1320;color:#fff}
+header .wrap{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+.brand{display:flex;gap:12px;align-items:center}
+.brand h1{font-size:clamp(24px,3.4vw,34px);margin:0}
+.brand p{margin:0;color:#aab6d3;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:8px}
+header select,header button{background:#1b2438;color:#fff;border-color:#2c3854}
+</style>
+<header><div class="wrap">
+  <div class="brand">
+    <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="10" fill="#2f4dc6"/><path d="M4 24h8l3-9 5 18 4-14 3 8 3-5h10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <div><h1 data-t="title">Zilzal Watch Morocco</h1><p data-t="sub"></p></div>
+  </div>
+  <div class="ctl">
+    <select id="lang" aria-label="Language"><option value="en">English</option><option value="fr">Français</option><option value="ar">العربية</option></select>
+    <select id="city" aria-label="City"></select>
+    <button id="geo" data-t="geo"></button>
+    <button id="alertsBtn" class="main" data-t="enable"></button>
+  </div>
+</div></header>
+
+<style>
+#banner{display:none;padding:14px max(3vw,14px);color:#fff;font-weight:600}
+#banner.on{display:block}
+#banner .wrap{padding:0;display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+#banner button{background:rgba(255,255,255,.15);color:#fff;border-color:rgba(255,255,255,.4)}
+</style>
+<div id="banner" role="alert"><div class="wrap"><span id="bannerText"></span><button id="bannerClose" data-t="dismiss"></button></div></div>
+
+<style>
+.agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;margin-top:6px}
+.agent{display:flex;gap:10px;align-items:flex-start;padding:10px 12px}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--mute);margin-top:7px;flex:none}
+.dot.live{background:var(--ok);box-shadow:0 0 0 4px color-mix(in srgb,var(--ok) 25%,transparent)}
+.dot.warn{background:var(--sun)}.dot.bad{background:var(--red)}
+.agent b{display:block;font-size:14px}.agent small{color:var(--mute);font-size:13px;line-height:1.35;display:block}
+</style>
+<div class="wrap">
+  <h2 style="font-size:17px;margin-top:6px" data-t="agentsTitle"></h2>
+  <div class="agents" id="agents"></div>
+</div>
+
+<style>
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+#map{height:clamp(340px,58vh,560px);border-radius:14px;border:1px solid var(--line);z-index:0}
+.feed{max-height:clamp(340px,58vh,560px);overflow:auto;padding:0}
+.feed h2{font-size:17px;padding:14px 16px 0}
+.q{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer}
+.q:hover{background:color-mix(in srgb,var(--blue) 7%,transparent)}
+.mag{font-weight:700;font-size:20px;text-align:center;border-radius:10px;padding:6px 0;color:#fff}
+.q small{color:var(--mute);display:block;font-size:13px}
+.pill{font-size:13px;padding:3px 9px;border-radius:99px;white-space:nowrap;font-weight:600}
+.empty{padding:16px;color:var(--mute)}
+</style>
+<div class="wrap grid">
+  <div id="map" role="region" aria-label="Map"></div>
+  <div class="card feed"><h2 data-t="recent"></h2><div id="list"><p class="empty" data-t="loading"></p></div></div>
+</div>
+
+<style>
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:14px}
+@media(max-width:860px){.two{grid-template-columns:minmax(0,1fr)}}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.tabs button[aria-selected=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+.tips{margin:0;padding-inline-start:20px}.tips li{margin:4px 0}
+.nums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.nums div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.nums b{font-size:24px;display:block;color:var(--blue)}
+.note{color:var(--mute);font-size:14px}
+</style>
+<div class="wrap two">
+  <div class="card"><h2 style="font-size:19px" data-t="afterTitle"></h2><div id="after"></div>
+    <h3 style="font-size:16px;margin-top:16px" data-t="numsTitle"></h3>
+    <div class="nums"><div><b>15</b><span data-t="n15"></span></div><div><b>19</b><span data-t="n19"></span></div><div><b>177</b><span data-t="n177"></span></div><div><b>112</b><span data-t="n112"></span></div></div>
+  </div>
+  <div class="card"><h2 style="font-size:19px" data-t="coachTitle"></h2>
+    <div class="tabs" role="tablist"><button data-tab="during" data-t="tDuring"></button><button data-tab="after" data-t="tAfter"></button><button data-tab="prepare" data-t="tPrepare"></button></div>
+    <ul class="tips" id="tips"></ul>
+  </div>
+</div>
+
+<div class="wrap"><p class="note" data-t="honest"></p>
+<p class="note"><button id="test" data-t="test"></button></p></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+// ---------- Text in 3 languages ----------
+const T={
+en:{sub:"Live earthquake watch for Morocco, run by 5 small agents",geo:"Use my location",enable:"Turn on alerts",enabled:"Alerts on ✓",dismiss:"Dismiss",agentsTitle:"The agents",recent:"Recent earthquakes near Morocco (30 days)",loading:"Loading live data…",none:"No earthquakes found in this area yet.",afterTitle:"Aftershock agent",numsTitle:"Emergency numbers in Morocco",n15:"Civil protection (fire, ambulance)",n19:"Police (cities)",n177:"Royal Gendarmerie (countryside)",n112:"From any mobile",coachTitle:"Safety coach",tDuring:"During shaking",tAfter:"After",tPrepare:"Get ready now",test:"Test an alert (simulated Al Haouz M6.8)",
+honest:"Honest note: nobody can predict earthquakes before they start. This app warns you right after an earthquake is recorded by USGS and EMSC (usually 1–10 minutes later), estimates how strongly it was felt where you are, and tells you what to do. Felt intensity is a rough rule of thumb, not an official measurement. Always follow official instructions from the authorities.",
+aW:"Watcher",aR:"Risk",aA:"Alert",aS:"Aftershock",aC:"Coach",
+wOk:"Connected · checked",wLive:"Live stream from EMSC",wErr:"Cannot reach data. Open this file in Chrome with internet on.",
+rTxt:"Distance + magnitude → felt strength at",aOff:"Waiting. Press “Turn on alerts”.",aOn:"Will warn you with sound + banner",sTxt:"Watching big quakes (M4.5+)",cTxt:"Safety steps ready in 3 languages",
+km:"km from",ago:"ago",min:"min",h:"h",d:"d",lv:["Not felt","Weak","Felt","Strong","Severe"],
+bnr:(m,p,d,l)=>`Earthquake M${m} — ${p}. ${d} km from you. Estimated: ${l}.`,
+noBig:"No earthquake M4.5+ in the last 14 days. Good.",
+bigTxt:(m,p,t,b)=>`Big quake: M${m} ${p}, ${t} ago. Aftershocks are normal for days or weeks. Most will be smaller, the largest often around M${b}. There is a small chance (about 5%) that a bigger quake follows, so stay out of damaged buildings.`,
+during:["Drop to your hands and knees.","Cover your head and neck under a strong table, or next to an inside wall.","Hold on until the shaking stops.","Stay away from windows, mirrors, shelves and outside walls.","Do not run outside while it shakes. Most injuries come from falling walls and glass near doors.","If you are outside: go to an open space, away from buildings, walls, trees and power lines.","If you are driving: stop away from bridges and buildings and stay in the car.","Never use the lift."],
+after:["Expect aftershocks. Drop, cover, hold on again each time.","Check yourself and others for injuries. Call 15 or 112 for serious injuries.","Leave a building that has cracks in walls or columns. Old pisé (earth) and stone houses are the most dangerous.","Smell gas? Do not light anything or touch switches. Close the gas, open windows and leave.","Stay away from damaged walls, balconies and minarets.","Use your phone only for emergencies; send SMS instead of calling, so the network keeps working.","Follow official news (Ministry of Interior, Civil Protection). Do not share rumours."],
+prepare:["Choose a family meeting point outside, in an open space.","Pack an emergency bag: water for 3 days, food, torch, radio, power bank, first-aid kit, medicines, whistle, copies of ID papers.","Fix heavy furniture, wardrobes and water heaters to the wall.","Know where and how to turn off gas, water and electricity.","Keep heavy objects on low shelves, nothing heavy above beds.","Ask an engineer or architect to check your house, especially older masonry without concrete tie-beams (chaînages).","Practise drop, cover, hold on with your children."]},
+fr:{sub:"Veille sismique en direct pour le Maroc, gérée par 5 petits agents",geo:"Ma position",enable:"Activer les alertes",enabled:"Alertes activées ✓",dismiss:"Fermer",agentsTitle:"Les agents",recent:"Séismes récents autour du Maroc (30 jours)",loading:"Chargement des données…",none:"Aucun séisme trouvé dans cette zone.",afterTitle:"Agent répliques",numsTitle:"Numéros d'urgence au Maroc",n15:"Protection civile (pompiers, ambulance)",n19:"Police (villes)",n177:"Gendarmerie royale (campagne)",n112:"Depuis tout mobile",coachTitle:"Coach sécurité",tDuring:"Pendant",tAfter:"Après",tPrepare:"Se préparer",test:"Tester une alerte (Al Haouz M6,8 simulé)",
+honest:"Note honnête : personne ne peut prédire un séisme avant qu'il commence. Cette app vous avertit juste après qu'un séisme est enregistré par l'USGS et l'EMSC (en général 1 à 10 minutes après), estime son intensité là où vous êtes et vous dit quoi faire. L'intensité est une estimation approximative, pas une mesure officielle. Suivez toujours les consignes des autorités.",
+aW:"Veilleur",aR:"Risque",aA:"Alerte",aS:"Répliques",aC:"Coach",
+wOk:"Connecté · vérifié",wLive:"Flux en direct EMSC",wErr:"Données inaccessibles. Ouvrez ce fichier dans Chrome avec internet.",
+rTxt:"Distance + magnitude → intensité ressentie à",aOff:"En attente. Appuyez sur « Activer les alertes ».",aOn:"Vous avertira par son + bandeau",sTxt:"Surveille les forts séismes (M4,5+)",cTxt:"Consignes prêtes en 3 langues",
+km:"km de",ago:"",min:"min",h:"h",d:"j",lv:["Non ressenti","Faible","Ressenti","Fort","Très fort"],
+bnr:(m,p,d,l)=>`Séisme M${m} — ${p}. À ${d} km de vous. Estimation : ${l}.`,
+noBig:"Aucun séisme M4,5+ ces 14 derniers jours.",
+bigTxt:(m,p,t,b)=>`Fort séisme : M${m} ${p}, il y a ${t}. Les répliques sont normales pendant des jours ou des semaines. La plupart sont plus faibles, la plus forte souvent vers M${b}. Il existe une petite chance (environ 5 %) qu'un séisme plus fort suive : restez hors des bâtiments endommagés.`,
+during:["Mettez-vous à genoux.","Protégez tête et nuque sous une table solide ou contre un mur intérieur.","Tenez bon jusqu'à la fin des secousses.","Éloignez-vous des fenêtres, miroirs, étagères et murs extérieurs.","Ne courez pas dehors pendant la secousse : les chutes de murs et de verre près des portes blessent le plus.","Dehors : allez dans un espace ouvert, loin des bâtiments, murs, arbres et câbles.","En voiture : arrêtez-vous loin des ponts et bâtiments et restez dedans.","N'utilisez jamais l'ascenseur."],
+after:["Attendez-vous à des répliques : refaites les mêmes gestes à chaque fois.","Vérifiez les blessures. Appelez le 15 ou le 112 pour les blessés graves.","Quittez un bâtiment fissuré (murs, poteaux). Les maisons anciennes en pisé et en pierre sont les plus dangereuses.","Odeur de gaz ? N'allumez rien. Fermez le gaz, ouvrez les fenêtres et sortez.","Éloignez-vous des murs, balcons et minarets endommagés.","Téléphone seulement pour les urgences ; préférez les SMS pour ne pas saturer le réseau.","Suivez les sources officielles (ministère de l'Intérieur, Protection civile). Ne partagez pas de rumeurs."],
+prepare:["Choisissez un point de rendez-vous familial dehors, dans un espace ouvert.","Préparez un sac d'urgence : eau pour 3 jours, nourriture, lampe, radio, batterie externe, trousse de secours, médicaments, sifflet, copies des papiers.","Fixez au mur les meubles lourds, armoires et chauffe-eau.","Sachez couper le gaz, l'eau et l'électricité.","Rangez les objets lourds en bas, rien de lourd au-dessus des lits.","Faites vérifier votre maison par un architecte ou ingénieur, surtout la maçonnerie ancienne sans chaînages.","Entraînez-vous avec vos enfants."]},
+ar:{sub:"مراقبة الزلازل مباشرة في المغرب، يديرها 5 وكلاء أذكياء",geo:"موقعي",enable:"تفعيل التنبيهات",enabled:"التنبيهات مفعّلة ✓",dismiss:"إغلاق",agentsTitle:"الوكلاء",recent:"الزلازل الأخيرة قرب المغرب (30 يوماً)",loading:"جارٍ تحميل البيانات…",none:"لا توجد زلازل في هذه المنطقة حالياً.",afterTitle:"وكيل الهزات الارتدادية",numsTitle:"أرقام الطوارئ في المغرب",n15:"الوقاية المدنية (إطفاء، إسعاف)",n19:"الشرطة (المدن)",n177:"الدرك الملكي (البوادي)",n112:"من أي هاتف محمول",coachTitle:"مدرّب السلامة",tDuring:"أثناء الهزة",tAfter:"بعد الهزة",tPrepare:"استعد الآن",test:"تجربة تنبيه (محاكاة زلزال الحوز 6.8)",
+honest:"ملاحظة صادقة: لا أحد يستطيع التنبؤ بالزلزال قبل حدوثه. هذا التطبيق ينبّهك مباشرة بعد تسجيل الزلزال من طرف USGS وEMSC (عادة بعد 1 إلى 10 دقائق)، ويقدّر قوة الإحساس به في مكانك، ويخبرك بما يجب فعله. التقدير تقريبي وليس قياساً رسمياً. اتّبع دائماً تعليمات السلطات.",
+aW:"المراقب",aR:"الخطر",aA:"التنبيه",aS:"الارتدادات",aC:"المدرّب",
+wOk:"متصل · آخر فحص",wLive:"بث مباشر من EMSC",wErr:"تعذّر الوصول إلى البيانات. افتح الملف في Chrome مع الإنترنت.",
+rTxt:"المسافة + القوة ← شدة الإحساس في",aOff:"في الانتظار. اضغط «تفعيل التنبيهات».",aOn:"سينبّهك بصوت ولافتة",sTxt:"يراقب الزلازل القوية (4.5+)",cTxt:"إرشادات جاهزة بثلاث لغات",
+km:"كلم من",ago:"",min:"د",h:"س",d:"ي",lv:["غير محسوس","ضعيف","محسوس","قوي","قوي جداً"],
+bnr:(m,p,d,l)=>`زلزال بقوة ${m} — ${p}. على بعد ${d} كلم منك. التقدير: ${l}.`,
+noBig:"لا يوجد زلزال بقوة 4.5+ خلال آخر 14 يوماً.",
+bigTxt:(m,p,t,b)=>`زلزال قوي: ${m} ${p}، منذ ${t}. الهزات الارتدادية عادية لأيام أو أسابيع، وأغلبها أضعف، وأقواها غالباً حوالي ${b}. هناك احتمال صغير (حوالي 5٪) أن يليه زلزال أقوى، فابقَ بعيداً عن المباني المتضررة.`,
+during:["انزل على ركبتيك.","احمِ رأسك وعنقك تحت طاولة متينة أو بجانب جدار داخلي.","تمسّك حتى يتوقف الاهتزاز.","ابتعد عن النوافذ والمرايا والرفوف والجدران الخارجية.","لا تركض إلى الخارج أثناء الهزة؛ أغلب الإصابات من سقوط الجدران والزجاج قرب الأبواب.","إن كنت في الخارج: اذهب إلى مكان مفتوح بعيداً عن المباني والأشجار والأسلاك.","إن كنت تقود: توقف بعيداً عن الجسور والمباني وابقَ في السيارة.","لا تستعمل المصعد أبداً."],
+after:["توقّع هزات ارتدادية، وكرّر نفس الحركات كل مرة.","تفقّد الإصابات. اتصل بـ 15 أو 112 للإصابات الخطيرة.","غادر المبنى إذا ظهرت شقوق في الجدران أو الأعمدة. البيوت القديمة من الطين (التابيا) والحجر هي الأخطر.","رائحة غاز؟ لا تشعل أي شيء. أغلق الغاز وافتح النوافذ واخرج.","ابتعد عن الجدران والشرفات والصوامع المتضررة.","استعمل الهاتف للطوارئ فقط، وفضّل الرسائل القصيرة.","تابع المصادر الرسمية (وزارة الداخلية، الوقاية المدنية) ولا تنشر الإشاعات."],
+prepare:["اختر مع عائلتك مكان لقاء مفتوحاً خارج البيت.","جهّز حقيبة طوارئ: ماء لـ 3 أيام، طعام، مصباح، راديو، بطارية متنقلة، إسعافات أولية، أدوية، صفارة، نسخ من الوثائق.","ثبّت الأثاث الثقيل والخزائن وسخان الماء في الجدار.","اعرف كيف تقطع الغاز والماء والكهرباء.","ضع الأشياء الثقيلة في الأسفل، ولا شيء ثقيل فوق الأسرّة.","اطلب من مهندس أو معماري فحص بيتك، خاصة البناء القديم بدون أحزمة خرسانية (شيناج).","تدرّب مع أطفالك على الانحناء والاحتماء والتمسك."]}
+};
+const CITIES=[["Casablanca",33.57,-7.59],["Rabat",34.02,-6.84],["Marrakech",31.63,-8.01],["Fès",34.03,-5.0],["Tanger",35.76,-5.83],["Agadir",30.42,-9.6],["Meknès",33.89,-5.55],["Oujda",34.68,-1.91],["Tétouan",35.57,-5.37],["Al Hoceïma",35.25,-3.93],["Nador",35.17,-2.93],["Kénitra",34.26,-6.58],["Safi",32.3,-9.24],["El Jadida",33.25,-8.5],["Béni Mellal",32.34,-6.35],["Taroudant",30.47,-8.88],["Ouarzazate",30.92,-6.89],["Errachidia",31.93,-4.43],["Laâyoune",27.15,-13.2],["Dakhla",23.68,-15.96]];
+const BOX={minlat:20.5,maxlat:37.5,minlon:-18,maxlon:1};
+const LVC=["#8a94a8","#3a8fd0","#f2a900","#e56b1f","#d62f2f"];
+const $=id=>document.getElementById(id);
+const store={get(k,d){try{const v=localStorage.getItem("zw_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("zw_"+k,JSON.stringify(v))}catch(e){}}};
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const st={lang:store.get("lang","en"),city:store.get("city",{name:"Casablanca",lat:33.57,lon:-7.59}),alerts:false,events:new Map(),seen:new Set(store.get("seen",[])),wLast:0,wErr:false,wLive:false,tab:"during",first:true};
+const L=()=>T[st.lang];
+
+// ---------- Risk agent ----------
+const distKm=(a,b,c,d)=>{const r=Math.PI/180,x=Math.sin((c-a)*r/2)**2+Math.cos(a*r)*Math.cos(c*r)*Math.sin((d-b)*r/2)**2;return 12742*Math.asin(Math.sqrt(x))};
+// Rough rule of thumb for felt intensity (not an official model)
+const intensity=(M,D,dep)=>{const R=Math.max(5,Math.hypot(D,dep||10));return Math.max(1,Math.min(10,1.5*M-3*Math.log10(R)+3))};
+const level=I=>I<2.5?0:I<4?1:I<5.5?2:I<7?3:4;
+const assess=e=>{const D=distKm(st.city.lat,st.city.lon,e.lat,e.lon);const I=intensity(e.mag,D,e.depth);return{D,I,lv:level(I)}};
+
+// ---------- Watcher agent ----------
+const add=e=>{if(!isFinite(e.mag)||!isFinite(e.lat))return false;
+  if(e.lat<BOX.minlat||e.lat>BOX.maxlat||e.lon<BOX.minlon||e.lon>BOX.maxlon)return false;
+  for(const o of st.events.values()){if(o.id!==e.id&&Math.abs(o.time-e.time)<90000&&distKm(o.lat,o.lon,e.lat,e.lon)<80){if(e.src==="USGS"&&o.src!=="USGS"){st.events.delete(o.id);break}return false}}
+  const isNew=!st.events.has(e.id);st.events.set(e.id,e);return isNew};
+const since=()=>new Date(Date.now()-30*864e5).toISOString().slice(0,19);
+async function pollUSGS(){const u=`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&orderby=time&minmagnitude=2&starttime=${since()}&minlatitude=${BOX.minlat}&maxlatitude=${BOX.maxlat}&minlongitude=${BOX.minlon}&maxlongitude=${BOX.maxlon}`;
+  const j=await (await fetch(u)).json();
+  for(const f of j.features){const p=f.properties,c=f.geometry.coordinates;add({id:"us_"+f.id,src:"USGS",time:p.time,mag:+p.mag,lat:c[1],lon:c[0],depth:c[2],place:p.place||""})}}
+const fromEMSC=f=>{const p=f.properties;return{id:"em_"+(p.unid||f.id),src:"EMSC",time:Date.parse(p.time),mag:+p.mag,lat:+p.lat,lon:+p.lon,depth:+p.depth,place:p.flynn_region||""}};
+async function pollEMSC(){const u=`https://www.seismicportal.eu/fdsnws/event/1/query?format=json&limit=300&minmag=2&start=${since()}&minlat=${BOX.minlat}&maxlat=${BOX.maxlat}&minlon=${BOX.minlon}&maxlon=${BOX.maxlon}`;
+  const j=await (await fetch(u)).json();for(const f of j.features)add(fromEMSC(f))}
+async function watch(){const r=await Promise.allSettled([pollUSGS(),pollEMSC()]);
+  st.wErr=r.every(x=>x.status==="rejected");st.wLast=Date.now();checkAlerts();render()}
+function stream(){try{const ws=new WebSocket("wss://www.seismicportal.eu/standing_order/websocket");
+  ws.onopen=()=>{st.wLive=true;renderAgents()};
+  ws.onmessage=m=>{try{const d=JSON.parse(m.data);if(d.data&&add(fromEMSC(d.data))){checkAlerts();render()}}catch(e){}};
+  ws.onclose=()=>{st.wLive=false;renderAgents();setTimeout(stream,15000)}}catch(e){}}
+
+// ---------- Alert agent ----------
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)();[0,.35,.7].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;o.connect(g);g.connect(a.destination);g.gain.setValueAtTime(.25,a.currentTime+t);o.start(a.currentTime+t);o.stop(a.currentTime+t+.22)})}catch(e){}}
+function fire(e,a){const txt=L().bnr(e.mag.toFixed(1),e.place,Math.round(a.D),L().lv[a.lv]);
+  const b=$("banner");b.style.background=LVC[a.lv];$("bannerText").textContent=txt;b.classList.add("on");
+  if(st.alerts){beep();try{if(Notification.permission==="granted")new Notification("Zilzal Watch",{body:txt})}catch(x){}}}
+function checkAlerts(){const now=Date.now();
+  for(const e of st.events.values()){if(st.seen.has(e.id))continue;st.seen.add(e.id);
+    if(st.first||now-e.time>60*60000)continue;const a=assess(e);if(a.lv>=1||e.mag>=5)fire(e,a)}
+  st.first=false;store.set("seen",[...st.seen].slice(-800))}
+
+// ---------- Map + render ----------
+const map=window.L?window.L.map("map",{scrollWheelZoom:false}).setView([31.5,-7.5],5):null;
+let layer=null,me=null;
+if(map){window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:12,attribution:"© OpenStreetMap"}).addTo(map);layer=window.L.layerGroup().addTo(map)}
+const ago=t=>{const m=Math.round((Date.now()-t)/60000);const s=m<60?m+" "+L().min:m<1440?Math.round(m/60)+" "+L().h:Math.round(m/1440)+" "+L().d;return s+(L().ago?" "+L().ago:"")};
+const sorted=()=>[...st.events.values()].sort((a,b)=>b.time-a.time);
+function renderList(){const ev=sorted();
+  if(!ev.length){$("list").innerHTML=`<p class="empty">${esc(st.wLast?L().none:L().loading)}</p>`;return}
+  $("list").innerHTML=ev.slice(0,80).map(e=>{const a=assess(e);return`<div class="q" data-id="${esc(e.id)}"><div class="mag" style="background:${LVC[level(Math.max(a.I,e.mag))]}">${e.mag.toFixed(1)}</div><div><b>${esc(e.place)}</b><small>${esc(ago(e.time))} · ${Math.round(a.D)} ${esc(L().km)} ${esc(st.city.name)} · ${esc(e.src)}</small></div><span class="pill" style="background:${LVC[a.lv]}22;color:${LVC[a.lv]}">${esc(L().lv[a.lv])}</span></div>`}).join("")}
+function renderMap(){if(!map)return;layer.clearLayers();
+  for(const e of sorted()){const a=assess(e);window.L.circleMarker([e.lat,e.lon],{radius:3+e.mag*2.2,color:"#fff",weight:1,fillColor:LVC[level(e.mag+.5)],fillOpacity:.8}).bindPopup(`<b>M${e.mag.toFixed(1)}</b> ${esc(e.place)}<br>${esc(ago(e.time))} · ${esc(e.src)}<br>${Math.round(a.D)} ${esc(L().km)} ${esc(st.city.name)}`).addTo(layer)}
+  if(me)me.remove();me=window.L.circleMarker([st.city.lat,st.city.lon],{radius:8,color:"#2f4dc6",weight:3,fillColor:"#fff",fillOpacity:1}).bindTooltip(st.city.name).addTo(map)}
+function renderAfter(){const big=sorted().filter(e=>e.mag>=4.5&&Date.now()-e.time<14*864e5)[0];
+  $("after").innerHTML=`<p>${esc(big?L().bigTxt(big.mag.toFixed(1),big.place,ago(big.time).replace(/ ago$/,""),(big.mag-1.2).toFixed(1)):L().noBig)}</p>`}
+function renderAgents(){const x=L(),w=st.wErr?["bad",x.wErr]:st.wLast?["live",x.wOk+" "+new Date(st.wLast).toLocaleTimeString()+(st.wLive?" · "+x.wLive:"")]:["warn",x.loading];
+  const rows=[[x.aW,...w],[x.aR,"live",x.rTxt+" "+st.city.name],[x.aA,st.alerts?"live":"warn",st.alerts?x.aOn:x.aOff],[x.aS,"live",x.sTxt],[x.aC,"live",x.cTxt]];
+  $("agents").innerHTML=rows.map(r=>`<div class="card agent"><span class="dot ${r[1]}"></span><div><b>${esc(r[0])}</b><small>${esc(r[2])}</small></div></div>`).join("")}
+function renderTips(){$("tips").innerHTML=L()[st.tab].map(t=>`<li>${esc(t)}</li>`).join("");
+  document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===st.tab))}
+function renderText(){const x=L();document.documentElement.lang=st.lang;document.documentElement.dir=st.lang==="ar"?"rtl":"ltr";
+  document.querySelectorAll("[data-t]").forEach(n=>{const k=n.dataset.t;if(typeof x[k]==="string")n.textContent=x[k]});
+  $("alertsBtn").textContent=st.alerts?x.enabled:x.enable}
+function render(){renderText();renderAgents();renderList();renderMap();renderAfter();renderTips()}
+
+// ---------- Controls ----------
+$("lang").value=st.lang;
+$("city").innerHTML=CITIES.map(c=>`<option>${esc(c[0])}</option>`).join("")+`<option value="__me">📍</option>`;
+$("city").value=CITIES.some(c=>c[0]===st.city.name)?st.city.name:"__me";
+$("lang").onchange=e=>{st.lang=e.target.value;store.set("lang",st.lang);render()};
+$("city").onchange=e=>{const c=CITIES.find(c=>c[0]===e.target.value);if(c){st.city={name:c[0],lat:c[1],lon:c[2]};store.set("city",st.city);render()}};
+$("geo").onclick=()=>{if(!navigator.geolocation)return;navigator.geolocation.getCurrentPosition(p=>{st.city={name:"📍",lat:p.coords.latitude,lon:p.coords.longitude};store.set("city",st.city);$("city").value="__me";render()},()=>{})};
+$("alertsBtn").onclick=async()=>{st.alerts=true;try{if("Notification"in window&&Notification.permission==="default")await Notification.requestPermission()}catch(e){}beep();render()};
+$("bannerClose").onclick=()=>$("banner").classList.remove("on");
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;renderTips()});
+$("list").onclick=e=>{const q=e.target.closest(".q");const ev=q&&st.events.get(q.dataset.id);if(ev&&map)map.setView([ev.lat,ev.lon],8)};
+$("test").onclick=()=>{const e={id:"test",src:"TEST",time:Date.now(),mag:6.8,lat:31.06,lon:-8.39,depth:19,place:"Al Haouz (TEST)"};fire(e,assess(e))};
+
+render();watch();setInterval(watch,60000);stream();setInterval(renderAgents,30000);
+}
+</script>
+</body>
+</html>
