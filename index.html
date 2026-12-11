@@ -108,6 +108,34 @@ header select,header button{background:#1b2438;color:#fff;border-color:#2c3854}
   </div>
 </div>
 
+<style>
+.chat{display:flex;flex-direction:column;gap:10px}
+#msgs{height:340px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:4px}
+.m{max-width:88%;padding:9px 12px;border-radius:12px;white-space:pre-wrap;font-size:15px}
+.m.u{align-self:flex-end;background:var(--blue);color:#fff}
+.m.a{align-self:flex-start;background:color-mix(in srgb,var(--blue) 9%,var(--card));border:1px solid var(--line)}
+.ask{display:flex;gap:8px}.ask input{flex:1;font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:0 12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips button{font-size:14px;min-height:36px}
+.qz{display:grid;gap:10px}.qz label{display:grid;gap:4px;font-size:14px;font-weight:600}
+.qz select{width:100%;font-weight:400}
+#bres{margin-top:12px;border-radius:12px;padding:14px;display:none}
+#bres.on{display:block}#bres h3{font-size:20px}#bres ul{margin:6px 0 0;padding-inline-start:20px}
+.tag{font-size:12px;color:var(--mute)}
+</style>
+<div class="wrap two">
+  <div class="card chat"><h2 style="font-size:19px" data-t="chatTitle"></h2>
+    <div class="tag" id="chatMode"></div>
+    <div id="msgs" aria-live="polite"></div>
+    <div class="chips" id="chips"></div>
+    <form class="ask" id="askForm"><input id="askIn" autocomplete="off"><button class="main" data-t="send"></button></form>
+  </div>
+  <div class="card"><h2 style="font-size:19px" data-t="bTitle"></h2><p class="note" data-t="bIntro" style="margin-top:0"></p>
+    <form class="qz" id="bForm"></form>
+    <button class="main" id="bGo" style="margin-top:12px;width:100%" data-t="bGo"></button>
+    <div id="bres" role="status"></div>
+  </div>
+</div>
+
 <div class="wrap"><p class="note" data-t="honest"></p>
 <p class="note"><button id="test" data-t="test"></button></p></div>
 
@@ -218,7 +246,7 @@ function renderAgents(){const x=L(),w=st.wErr?["bad",x.wErr]:st.wLast?["live",x.
   $("agents").innerHTML=rows.map(r=>`<div class="card agent"><span class="dot ${r[1]}"></span><div><b>${esc(r[0])}</b><small>${esc(r[2])}</small></div></div>`).join("")}
 function renderTips(){$("tips").innerHTML=L()[st.tab].map(t=>`<li>${esc(t)}</li>`).join("");
   document.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===st.tab))}
-function renderText(){const x=L();document.documentElement.lang=st.lang;document.documentElement.dir=st.lang==="ar"?"rtl":"ltr";
+function renderText(){const x={...T[st.lang],...CT[st.lang],...BT[st.lang]};document.documentElement.lang=st.lang;document.documentElement.dir=st.lang==="ar"?"rtl":"ltr";
   document.querySelectorAll("[data-t]").forEach(n=>{const k=n.dataset.t;if(typeof x[k]==="string")n.textContent=x[k]});
   $("alertsBtn").textContent=st.alerts?x.enabled:x.enable}
 function render(){renderText();renderAgents();renderList();renderMap();renderAfter();renderTips()}
@@ -235,6 +263,105 @@ $("bannerClose").onclick=()=>$("banner").classList.remove("on");
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{st.tab=b.dataset.tab;renderTips()});
 $("list").onclick=e=>{const q=e.target.closest(".q");const ev=q&&st.events.get(q.dataset.id);if(ev&&map)map.setView([ev.lat,ev.lon],8)};
 $("test").onclick=()=>{const e={id:"test",src:"TEST",time:Date.now(),mag:6.8,lat:31.06,lon:-8.39,depth:19,place:"Al Haouz (TEST)"};fire(e,assess(e))};
+
+// ================= AI chat agent =================
+// Paste your Cloudflare Worker URL here after deploying worker.js (see README). Empty = offline mode.
+const AI_URL="";
+const CT={
+en:{chatTitle:"Ask the AI · Darija · العربية · Français",send:"Send",ph:"Ask anything about earthquakes…",
+ on:"AI connected. It answers in Darija, Arabic, French or English.",off:"Offline mode: answers from the built-in safety guide. Connect the AI to get full answers in Darija.",
+ hi:"Salam! Ask me what to do during or after an earthquake, how to prepare, or if your house is safe. You can write in Darija, Arabic or French.",
+ chips:["What do I do during a quake?","Is my old house safe?","What goes in an emergency bag?","Will there be aftershocks?"],err:"The AI is not reachable right now. Here is the built-in guide:",
+ fb:"I can help with: during a quake, after a quake, preparing, aftershocks, your building, emergency numbers. Try one of the buttons.",
+ nums:"Morocco emergency numbers: 15 civil protection (fire, ambulance), 19 police, 177 Royal Gendarmerie, 112 from any mobile.",
+ bld:"Use the “Check my building” agent next to this chat: answer 9 questions and get a risk level with advice. Old pisé and stone houses without concrete tie-beams (chaînages) are the most dangerous."},
+fr:{chatTitle:"Demandez à l'IA · Darija · العربية · Français",send:"Envoyer",ph:"Posez une question sur les séismes…",
+ on:"IA connectée. Elle répond en darija, arabe, français ou anglais.",off:"Mode hors ligne : réponses tirées du guide intégré. Connectez l'IA pour des réponses complètes en darija.",
+ hi:"Salam ! Demandez-moi quoi faire pendant ou après un séisme, comment se préparer, ou si votre maison est sûre. Vous pouvez écrire en darija, arabe ou français.",
+ chips:["Que faire pendant un séisme ?","Ma vieille maison est-elle sûre ?","Que mettre dans le sac d'urgence ?","Y aura-t-il des répliques ?"],err:"L'IA n'est pas joignable. Voici le guide intégré :",
+ fb:"Je peux aider sur : pendant, après, se préparer, répliques, votre bâtiment, numéros d'urgence. Essayez un bouton.",
+ nums:"Numéros d'urgence : 15 protection civile, 19 police, 177 gendarmerie royale, 112 depuis tout mobile.",
+ bld:"Utilisez l'agent « Vérifier mon bâtiment » à côté : 9 questions, un niveau de risque et des conseils. Les maisons anciennes en pisé et en pierre sans chaînages sont les plus dangereuses."},
+ar:{chatTitle:"اسأل الذكاء الاصطناعي · الدارجة · العربية · Français",send:"إرسال",ph:"اسأل أي سؤال عن الزلازل…",
+ on:"الذكاء الاصطناعي متصل. يجيب بالدارجة والعربية والفرنسية والإنجليزية.",off:"وضع بدون اتصال: الأجوبة من دليل السلامة المدمج. اربط الذكاء الاصطناعي للحصول على أجوبة كاملة بالدارجة.",
+ hi:"السلام! سولني شنو ندير وقت الزلزال ولا من بعدو، كيفاش نوجد راسي، ولا واش الدار ديالي آمنة. تقدر تكتب بالدارجة ولا العربية ولا الفرنسية.",
+ chips:["شنو ندير ملي يوقع الزلزال؟","واش الدار القديمة ديالي آمنة؟","شنو نحط فشنطة الطوارئ؟","واش غادي تكون هزات ارتدادية؟"],err:"الذكاء الاصطناعي غير متاح الآن. هذا هو الدليل المدمج:",
+ fb:"نقدر نعاونك فـ: وقت الزلزال، من بعد، الاستعداد، الهزات الارتدادية، البناية ديالك، أرقام الطوارئ. جرب واحد من الأزرار.",
+ nums:"أرقام الطوارئ: 15 الوقاية المدنية، 19 الشرطة، 177 الدرك الملكي، 112 من أي هاتف.",
+ bld:"استعمل وكيل «افحص بنايتي» بجانب هذه المحادثة: 9 أسئلة ومستوى الخطر مع نصائح. البيوت القديمة من التابيا والحجر بدون شيناج هي الأخطر."}};
+const KW={during:/pendant|secous|during|shak|أثناء|وقت|ملي|كيتزلزل|تزلزل|زلزال دابا|ndir|عند/i,after:/apr[eè]s|after|بعد|من بعد|blessé|injur|gaz|gas|غاز/i,
+ prepare:/sac|bag|pr[ée]par|ready|kit|حقيبة|شنطة|نوجد|استعد|تحضير/i,aft:/r[ée]plique|aftershock|ارتداد|تابع/i,
+ bld:/maison|b[âa]timent|house|building|home|dar\b|pis[ée]|cha[iî]nage|fissur|crack|دار|بيت|بناية|تابيا|شقوق|شيناج|حيط|جدار/i,nums:/num[ée]ro|urgence|number|emergency|appel|رقم|نمرة|طوارئ|عيط/i};
+const C=()=>CT[st.lang];
+const chatLog=[];
+function addMsg(role,text){const d=document.createElement("div");d.className="m "+(role==="user"?"u":"a");d.textContent=text;$("msgs").appendChild(d);$("msgs").scrollTop=1e6;return d}
+function offline(q){const x=L(),c=C();
+  if(KW.bld.test(q))return c.bld;
+  if(KW.aft.test(q)){const big=sorted().find(e=>e.mag>=4.5&&Date.now()-e.time<14*864e5);return big?x.bigTxt(big.mag.toFixed(1),big.place,ago(big.time).replace(/ ago$/,""),(big.mag-1.2).toFixed(1)):x.after[0]+" "+x.noBig}
+  if(KW.prepare.test(q))return x.prepare.map(t=>"• "+t).join("\n");
+  if(KW.nums.test(q))return c.nums;
+  const k=KW.after.test(q)?"after":KW.during.test(q)?"during":null;
+  return k?x[k].map(t=>"• "+t).join("\n"):c.fb}
+async function ask(q){q=q.trim();if(!q)return;addMsg("user",q);chatLog.push({role:"user",content:q});$("askIn").value="";
+  if(!AI_URL){const a=offline(q);addMsg("a",a);chatLog.push({role:"assistant",content:a});return}
+  const box=addMsg("a","…");
+  try{const recent=sorted().slice(0,8).map(e=>`M${e.mag.toFixed(1)} ${e.place} ${new Date(e.time).toISOString().slice(0,16)}Z`).join("; ");
+    const r=await fetch(AI_URL,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({messages:chatLog.slice(-10),context:{city:st.city.name,lang:st.lang,recent}})});
+    if(!r.ok)throw 0;const j=await r.json();box.textContent=j.text||"…";chatLog.push({role:"assistant",content:j.text||""})}
+  catch(e){box.textContent=C().err+"\n"+offline(q)}}
+function renderChat(){const c=C();$("chatMode").textContent=AI_URL?c.on:c.off;$("askIn").placeholder=c.ph;
+  $("chips").innerHTML=c.chips.map((t,i)=>`<button type="button" data-chip="${i}">${esc(t)}</button>`).join("");
+  if(!$("msgs").children.length||$("msgs").dataset.lang!==st.lang&&chatLog.length===0){$("msgs").innerHTML="";addMsg("a",c.hi);$("msgs").dataset.lang=st.lang}}
+$("askForm").onsubmit=e=>{e.preventDefault();ask($("askIn").value)};
+$("chips").onclick=e=>{const b=e.target.closest("[data-chip]");if(b)ask(b.textContent)};
+
+// ================= Building check agent =================
+// Each question: [key, options as [points, en, fr, ar]]
+const BQ=[
+["wall",[[4,"Pisé / adobe (rammed earth, mud brick)","Pisé / adobe (terre)","تابيا / طوب طيني"],[4,"Stone with mud mortar","Pierre avec mortier de terre","حجر بملاط طيني"],[3,"Brick or block, no concrete frame","Brique ou parpaing sans ossature béton","آجر أو بلوك بدون هيكل خرساني"],[0,"Concrete frame or masonry with chaînages","Ossature béton ou maçonnerie chaînée","هيكل خرساني أو بناء بشيناج"]]],
+["tie",[[3,"No","Non","لا"],[2,"I don't know","Je ne sais pas","ما عرفتش"],[0,"Yes, at every floor and roof","Oui, à chaque niveau et au toit","نعم، في كل طابق والسقف"]]],
+["roof",[[3,"Heavy earth roof on wooden beams","Toit lourd en terre sur poutres bois","سقف ثقيل من التراب على خشب"],[1,"Concrete slab","Dalle béton","سقف خرساني (دالة)"],[0,"Light roof (sheet metal, light wood)","Toit léger (tôle, bois léger)","سقف خفيف (قزدير، خشب خفيف)"]]],
+["floors",[[0,"1","1","1"],[1,"2","2","2"],[2,"3 or more","3 ou plus","3 أو أكثر"]]],
+["age",[[0,"Less than 20 years","Moins de 20 ans","أقل من 20 سنة"],[1,"20 to 50 years","20 à 50 ans","من 20 إلى 50 سنة"],[2,"More than 50 years","Plus de 50 ans","أكثر من 50 سنة"]]],
+["cracks",[[0,"No cracks","Aucune fissure","ما كاينش شقوق"],[1,"Small thin cracks","Petites fissures fines","شقوق صغيرة رقيقة"],[5,"Big or diagonal cracks, or a wall leaning","Grandes fissures en X ou mur penché","شقوق كبيرة أو مائلة أو حائط مايل"]]],
+["open",[[0,"No","Non","لا"],[2,"Yes, big doors/windows near corners","Oui, grandes ouvertures près des angles","نعم، أبواب أو نوافذ كبيرة قرب الزوايا"]]],
+["site",[[0,"Flat, firm ground","Terrain plat et ferme","أرض مستوية وصلبة"],[2,"Slope, cliff edge or river bank","Pente, bord de falaise ou d'oued","منحدر أو حافة جرف أو واد"]]],
+["dmg",[[0,"No","Non","لا"],[3,"Yes, not properly repaired","Oui, pas bien réparé","نعم، وما تصلحش مزيان"]]]];
+const BT={
+en:{bTitle:"Check my building",bIntro:"Architect's agent: 9 questions about your house. It gives a risk level and what to do. It does not replace a visit by an engineer or architect.",bGo:"Check my building",
+ q:{wall:"What are the main walls made of?",tie:"Are there concrete tie-beams (chaînages) along the top of the walls?",roof:"What kind of roof?",floors:"How many floors?",age:"How old is the building?",cracks:"Cracks in walls or columns?",open:"Big openings close to corners?",site:"Where is it built?",dmg:"Damaged in a past earthquake?"},
+ lv:["Low risk","Medium risk","High risk","Very high risk"],
+ sum:["The building has good earthquake features. Keep it maintained.","Some weak points. Plan improvements and secure the inside.","This type of house is vulnerable to strong shaking. Get it checked by an engineer or architect soon.","This house could collapse in a strong earthquake. Get it inspected urgently, and avoid sleeping next to heavy walls until then."],
+ urgent:"Big or diagonal cracks: do not stay inside. Leave until an engineer has inspected it.",
+ fix:{wall:"Earth and stone walls are weak in tension. Strengthening options: add a reinforced-concrete ring beam (chaînage) on top of the walls, vertical chaînages at the corners, or a steel mesh and cement-mortar jacket on both faces of the walls.",tie:"Add horizontal chaînages at each floor and at the roof, and vertical ones at corners and wall crossings. This is what holds walls together in a quake.",roof:"A heavy earth roof falls hard when walls move. Make it lighter, or tie the beams firmly to a ring beam on the walls.",floors:"Taller masonry buildings shake more. Upper floors need chaînages and no heavy load on top.",age:"Old buildings often have weak mortar and rotten beams. Check the beam ends and joints.",cracks:"Repair cracks only after an engineer finds the cause. Diagonal (X) cracks mean the wall has already been sheared.",open:"Openings near corners weaken the wall. Close some, or frame them with reinforced concrete.",site:"Slopes and river banks can slide or amplify shaking. Ask for a ground check, and keep a safe exit away from the slope.",dmg:"Past damage that was not repaired is a weak point. Have it assessed before the next earthquake."},
+ foot:"Seen in Al Haouz (2023): most collapses were traditional earth and stone houses without chaînages."},
+fr:{bTitle:"Vérifier mon bâtiment",bIntro:"Agent architecte : 9 questions sur votre maison. Il donne un niveau de risque et quoi faire. Il ne remplace pas la visite d'un ingénieur ou architecte.",bGo:"Vérifier mon bâtiment",
+ q:{wall:"En quoi sont les murs principaux ?",tie:"Y a-t-il des chaînages en béton en haut des murs ?",roof:"Quel type de toit ?",floors:"Combien de niveaux ?",age:"Âge du bâtiment ?",cracks:"Fissures dans les murs ou poteaux ?",open:"Grandes ouvertures près des angles ?",site:"Où est-il construit ?",dmg:"Endommagé par un séisme passé ?"},
+ lv:["Risque faible","Risque moyen","Risque élevé","Risque très élevé"],
+ sum:["Le bâtiment a de bonnes dispositions parasismiques. Entretenez-le.","Quelques points faibles. Prévoyez des améliorations et fixez le mobilier.","Ce type de maison est vulnérable aux fortes secousses. Faites-la vérifier bientôt par un ingénieur ou architecte.","Cette maison pourrait s'effondrer lors d'un fort séisme. Faites-la inspecter d'urgence et évitez de dormir près des murs lourds."],
+ urgent:"Grandes fissures ou fissures en X : ne restez pas à l'intérieur avant l'inspection d'un ingénieur.",
+ fix:{wall:"La terre et la pierre résistent mal à la traction. Solutions : chaînage horizontal en béton armé en tête de murs, chaînages verticaux aux angles, ou chemisage grillage + mortier de ciment sur les deux faces.",tie:"Ajoutez des chaînages horizontaux à chaque niveau et au toit, et verticaux aux angles et intersections. Ce sont eux qui tiennent les murs ensemble.",roof:"Un toit lourd en terre tombe quand les murs bougent. Allégez-le ou ancrez les poutres à un chaînage.",floors:"Les bâtiments en maçonnerie plus hauts bougent davantage : chaînages à chaque niveau, pas de charge lourde en haut.",age:"Les bâtiments anciens ont souvent un mortier faible et des poutres abîmées. Vérifiez les appuis des poutres.",cracks:"Ne réparez une fissure qu'après diagnostic d'un ingénieur. Les fissures en X montrent un mur déjà cisaillé.",open:"Les ouvertures près des angles affaiblissent le mur. Fermez-en ou encadrez-les en béton armé.",site:"Pentes et berges peuvent glisser ou amplifier les secousses. Faites étudier le sol.",dmg:"Des dégâts non réparés sont un point faible. Faites-les évaluer avant le prochain séisme."},
+ foot:"Constaté à Al Haouz (2023) : la plupart des effondrements concernaient des maisons traditionnelles en terre et pierre sans chaînages."},
+ar:{bTitle:"افحص بنايتي",bIntro:"وكيل المعماري: 9 أسئلة على دارك. يعطيك مستوى الخطر وشنو تدير. لا يعوّض زيارة مهندس أو معماري.",bGo:"افحص بنايتي",
+ q:{wall:"من شنو مبنيين الحيوط الرئيسية؟",tie:"واش كاين شيناج (حزام خرساني) فوق الحيوط؟",roof:"شنو نوع السقف؟",floors:"شحال من طابق؟",age:"شحال عمر البناية؟",cracks:"واش كاينين شقوق فالحيوط أو الأعمدة؟",open:"واش كاينين فتحات كبيرة قرب الزوايا؟",site:"فين مبنية؟",dmg:"واش تضررات فزلزال سابق؟"},
+ lv:["خطر ضعيف","خطر متوسط","خطر مرتفع","خطر مرتفع جداً"],
+ sum:["البناية فيها مواصفات جيدة ضد الزلازل. حافظ عليها.","كاينين بعض نقاط الضعف. خطط للتحسين وثبّت الأثاث.","هاد النوع من الديور ضعيف أمام الهزات القوية. خليه يتفحص قريباً من طرف مهندس أو معماري.","هاد الدار ممكن تطيح فزلزال قوي. فحصها بشكل مستعجل، وتجنّب النعاس قرب الحيوط الثقيلة."],
+ urgent:"شقوق كبيرة أو مائلة: ما تبقاش داخل الدار حتى يفحصها مهندس.",
+ fix:{wall:"التابيا والحجر ضعاف أمام الشد. الحلول: شيناج أفقي من الخرسانة المسلحة فوق الحيوط، شيناج عمودي فالزوايا، أو تغليف الحيوط بشبكة حديد وملاط إسمنتي من الجهتين.",tie:"زيد شيناج أفقي فكل طابق وفالسقف، وعمودي فالزوايا وتقاطعات الحيوط. هو اللي كيشد الحيوط مع بعضهم.",roof:"السقف الثقيل من التراب كيطيح ملي الحيوط كيتحركو. خففو أو ربط الخشب مع شيناج.",floors:"البنايات العالية من البناء التقليدي كتتحرك أكثر: شيناج فكل طابق وبلا حمولة ثقيلة فوق.",age:"البنايات القديمة غالباً الملاط ديالها ضعيف والخشب خاسر. فحص أطراف الخشب.",cracks:"ما تصلحش الشقوق حتى يحدد المهندس السبب. الشقوق على شكل X كتعني أن الحائط تضرر.",open:"الفتحات قرب الزوايا كتضعف الحائط. سد بعضها أو دير ليها إطار من الخرسانة المسلحة.",site:"المنحدرات وحواف الواد ممكن تزلق أو تقوي الهزة. دير دراسة للأرض.",dmg:"الأضرار اللي ما تصلحاتش نقطة ضعف. خليها تتقيّم قبل الزلزال الجاي."},
+ foot:"لوحظ فالحوز (2023): أغلب الانهيارات كانت فديور تقليدية من التراب والحجر بدون شيناج."}};
+const B=()=>BT[st.lang];
+function renderBuild(){const b=B(),i=st.lang==="en"?1:st.lang==="fr"?2:3,saved=store.get("bld",{});
+  $("bForm").innerHTML=BQ.map(([k,opts])=>`<label>${esc(b.q[k])}<select name="${k}"><option value="">—</option>${opts.map((o,j)=>`<option value="${j}"${saved[k]==j&&saved[k]!==""?" selected":""}>${esc(o[i])}</option>`).join("")}</select></label>`).join("");
+  if($("bres").classList.contains("on"))checkBuild()}
+function checkBuild(){const b=B(),f=new FormData($("bForm")),ans={};let score=0,miss=0;const weak=[];
+  for(const [k,opts] of BQ){const v=f.get(k);ans[k]=v;if(v===""||v===null){miss++;continue}const p=opts[+v][0];score+=p;if(p>=2||(k==="floors"&&p>=1))weak.push(k)}
+  store.set("bld",ans);
+  let lv=score<=4?0:score<=9?1:score<=15?2:3;const crack=ans.cracks==="2";if(crack)lv=Math.max(lv,3);
+  const col=["#1e8e5a","#f2a900","#e56b1f","#d62f2f"][lv],r=$("bres");
+  r.style.background=col+"1f";r.style.border="2px solid "+col;r.classList.add("on");
+  r.innerHTML=`<h3 style="color:${col}">${esc(b.lv[lv])} · ${score}/26</h3><p style="margin:0">${esc(b.sum[lv])}</p>${crack?`<p style="font-weight:700;color:${col}">${esc(b.urgent)}</p>`:""}${weak.length?`<ul>${weak.map(k=>`<li>${esc(b.fix[k])}</li>`).join("")}</ul>`:""}${miss?`<p class="tag">${miss} ? </p>`:""}<p class="tag">${esc(b.foot)}</p>`}
+$("bGo").onclick=e=>{e.preventDefault();checkBuild()};
+const render0=render;render=function(){render0();renderChat();renderBuild()};
 
 render();watch();setInterval(watch,60000);stream();setInterval(renderAgents,30000);
 }
